@@ -4,6 +4,7 @@ The runtime loads optional manufacturer-specific GLB scenes from this folder and
 
 Place licensed GLB files at these paths:
 
+- `assets/models/cpu/<normalized-product-name>.glb`
 - `assets/models/gpu/<normalized-product-name>.glb`
 - `assets/models/cooling/<normalized-product-name>.glb`
 - `assets/models/motherboard/<normalized-product-name>.glb`
@@ -11,8 +12,9 @@ Place licensed GLB files at these paths:
 - `assets/models/storage/<normalized-product-name>.glb`
 - `assets/models/psu/<normalized-product-name>.glb`
 - `assets/models/case/<normalized-product-name>.glb`
+- `assets/models/fans/<normalized-product-name>.glb`
 
-The normalized name is the catalogue product name in lowercase, with spaces and hyphens changed to underscores and punctuation removed. For example:
+The normalized name is the catalogue product name in lowercase, with spaces and hyphens changed to underscores and punctuation removed (including periods, exclamation marks, commas and colons). For example:
 
 `AMD Ryzen 7 7800X3D` becomes `amd_ryzen_7_7800x3d.glb`.
 
