@@ -59,11 +59,18 @@ var power_button: Button
 var turntable := 0.0
 var dragging := false
 var last_touch := Vector2.ZERO
+var currency_code := "USD"
+var fx_rates := {"USD": 1.0}
+var currency_button: OptionButton
+var fx_status: Label
+var fx_request: HTTPRequest
+const CURRENCIES := {"USD":"$", "GBP":"£", "EUR":"€", "CAD":"C$", "AUD":"A$", "NZD":"NZ$", "JPY":"¥", "CHF":"CHF ", "INR":"₹", "PLN":"zł "}
 
 func _ready() -> void:
 	for key in CATALOG:
 		selected[key] = 0
 	_build_world()
+	_setup_exchange_rates()
 	_build_ui()
 	_refresh_ui()
 	_install_all_visuals()
@@ -248,6 +255,29 @@ func _build_ui() -> void:
 	title.position = Vector2(20, 14)
 	title.size = Vector2(700, 42)
 	header.add_child(title)
+	var currency_caption := Label.new()
+	currency_caption.text = "CURRENCY"
+	currency_caption.position = Vector2(690, 24)
+	currency_caption.size = Vector2(270, 26)
+	currency_caption.add_theme_font_size_override("font_size", 13)
+	currency_caption.add_theme_color_override("font_color", Color(0.6, 0.66, 0.78))
+	header.add_child(currency_caption)
+	currency_button = OptionButton.new()
+	currency_button.position = Vector2(690, 52)
+	currency_button.size = Vector2(300, 44)
+	for code in CURRENCIES.keys():
+		currency_button.add_item(code)
+	currency_button.select(0)
+	currency_button.item_selected.connect(_on_currency_changed)
+	header.add_child(currency_button)
+	fx_status = Label.new()
+	fx_status.text = "FX: loading reference rates…"
+	fx_status.position = Vector2(690, 102)
+	fx_status.size = Vector2(300, 28)
+	fx_status.add_theme_font_size_override("font_size", 12)
+	fx_status.add_theme_color_override("font_color", Color(0.55, 0.68, 0.82))
+	header.add_child(fx_status)
+
 	var subtitle := Label.new()
 	subtitle.text = "DESIGN YOUR DREAM RIG"
 	subtitle.add_theme_font_size_override("font_size", 15)
@@ -340,24 +370,73 @@ func _label(parent: Control, text_value: String, pos: Vector2, font_size: int) -
 	parent.add_child(l)
 	return l
 
+
+func _setup_exchange_rates() -> void:
+	fx_request = HTTPRequest.new()
+	fx_request.timeout = 12.0
+	add_child(fx_request)
+	fx_request.request_completed.connect(_on_fx_response)
+	_fetch_exchange_rates()
+
+func _fetch_exchange_rates() -> void:
+	if not is_instance_valid(fx_request):
+		return
+	fx_status.text = "FX: updating ECB reference rates…"
+	var error := fx_request.request("https://api.frankfurter.app/latest?from=USD")
+	if error != OK:
+		fx_status.text = "FX: unavailable — showing USD"
+		fx_rates = {"USD": 1.0}
+
+func _on_fx_response(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		fx_status.text = "FX: offline — showing USD"
+		fx_rates = {"USD": 1.0}
+		_refresh_ui()
+		return
+	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("rates"):
+		fx_status.text = "FX: invalid rate response — showing USD"
+		fx_rates = {"USD": 1.0}
+		_refresh_ui()
+		return
+	fx_rates = {"USD": 1.0}
+	for code in CURRENCIES:
+		if code == "USD":
+			continue
+		if parsed.rates.has(code):
+			fx_rates[code] = float(parsed.rates[code])
+	fx_status.text = "ECB reference rates • " + str(parsed.get("date", "latest"))
+	_refresh_ui()
+
+func _on_currency_changed(index: int) -> void:
+	currency_code = CURRENCIES.keys()[index]
+	_refresh_ui()
+
+func _money(usd_amount: float) -> String:
+	if currency_code == "USD":
+		return "$" + String.num(usd_amount, 2)
+	if not fx_rates.has(currency_code):
+		return "USD " + String.num(usd_amount, 2) + " (FX unavailable)"
+	return str(CURRENCIES[currency_code]) + String.num(usd_amount * float(fx_rates[currency_code]), 2)
+
 func _refresh_ui() -> void:
 	if not is_instance_valid(option_button):
 		return
 	option_button.clear()
 	for item in CATALOG[category]:
-		option_button.add_item("%s  —  $%.2f" % [item.name, item.price])
+		option_button.add_item("%s  —  %s" % [item.name, _money(float(item.price))])
 	option_button.select(int(selected[category]))
 	var total := 0.0
 	for key in CATALOG:
 		var item: Dictionary = CATALOG[key][int(selected[key])]
 		total += float(item.price)
-	total_label.text = "BUILD TOTAL   $%.2f" % total
+	total_label.text = "BUILD TOTAL   %s" % _money(total)
 	for child in parts_list.get_children():
 		child.queue_free()
 	for key in CATALOG:
 		var item: Dictionary = CATALOG[key][int(selected[key])]
 		var row := Label.new()
-		row.text = "%s   %s   $%.2f" % [key.to_upper(), item.name, item.price]
+		row.text = "%s   %s   %s" % [key.to_upper(), item.name, _money(float(item.price))]
 		row.add_theme_font_size_override("font_size", 12)
 		row.add_theme_color_override("font_color", Color(0.67, 0.76, 0.88))
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
