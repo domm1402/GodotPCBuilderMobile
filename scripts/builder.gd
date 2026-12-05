@@ -143,6 +143,9 @@ func _make_case() -> void:
 	for child in case_root.get_children():
 		if child != parts_root:
 			child.queue_free()
+	var selected_case_name := str(CATALOG["Case"][int(selected["Case"])].name)
+	if _load_product_model(case_root, "Case", selected_case_name, Vector3.ZERO, Vector3.ONE) != null:
+		return
 	var frame_mat := _mat(Color(0.055, 0.065, 0.085), 0.72, 0.25)
 	var glass_mat := _mat(Color(0.12, 0.2, 0.3, 0.12), 0.25, 0.08, true)
 	_box(case_root, Vector3(2.25, 0.08, 1.25), Vector3(0, 0.08, 0), frame_mat)
@@ -156,6 +159,22 @@ func _make_case() -> void:
 	_make_fan(case_root, Vector3(-0.72, 0.85, 0.54), 0.42)
 	_make_fan(case_root, Vector3(0.72, 1.65, 0.54), 0.42)
 	_make_fan(case_root, Vector3(0.72, 0.85, 0.54), 0.42)
+
+func _load_product_model(parent: Node3D, category_name: String, product_name: String, pos: Vector3, model_scale: Vector3) -> Node3D:
+	var slug := product_name.to_lower().replace(" ", "_").replace("-", "_").replace("/", "_").replace("(", "").replace(")", "").replace(".", "")
+	var model_path := "res://assets/models/" + slug + ".glb"
+	if not ResourceLoader.exists(model_path):
+		return null
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		return null
+	var instance := packed.instantiate() as Node3D
+	if instance == null:
+		return null
+	instance.position = pos
+	instance.scale = model_scale
+	parent.add_child(instance)
+	return instance
 
 func _mat(color: Color, metallic: float = 0.0, roughness: float = 0.5, transparent: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -218,6 +237,11 @@ func _install_all_visuals() -> void:
 	_make_case_fans()
 
 func _make_motherboard() -> void:
+	var board_name := str(CATALOG["Motherboard"][int(selected["Motherboard"])].name)
+	var imported := _load_product_model(parts_root, "Motherboard", board_name, Vector3(-0.15, 1.48, -0.43), Vector3.ONE)
+	if imported != null:
+		installed_nodes["Motherboard"] = imported
+		return
 	var board := _box(parts_root, Vector3(1.45, 1.85, 0.08), Vector3(-0.15, 1.48, -0.43), _mat(Color(0.025, 0.12, 0.09), 0.35, 0.5))
 	installed_nodes["Motherboard"] = board
 	_box(parts_root, Vector3(0.42, 0.42, 0.11), Vector3(-0.35, 2.12, -0.32), _mat(Color(0.2, 0.22, 0.28), 0.8, 0.25))
@@ -231,6 +255,11 @@ func _make_gpu() -> void:
 	_box(parts_root, Vector3(1.35, 0.035, 0.025), Vector3(0.05, 1.55, 0.3), _mat(Color(0.1, 0.55, 1.0), 0.4, 0.2))
 
 func _make_ram() -> void:
+	var ram_name := str(CATALOG["RAM"][int(selected["RAM"])].name)
+	var imported := _load_product_model(parts_root, "RAM", ram_name, Vector3(0.32, 1.95, -0.25), Vector3.ONE)
+	if imported != null:
+		installed_nodes["RAM"] = imported
+		return
 	for i in range(2):
 		var ram := _box(parts_root, Vector3(0.13, 0.78, 0.12), Vector3(0.32 + i * 0.22, 1.95, -0.25), _mat(Color(0.08, 0.1, 0.16), 0.55, 0.25))
 		if i == 0:
@@ -243,10 +272,20 @@ func _make_cooling() -> void:
 	_make_fan(parts_root, Vector3(-0.35, 2.12, 0.05), 0.2)
 
 func _make_storage() -> void:
+	var storage_name := str(CATALOG["Storage"][int(selected["Storage"])].name)
+	var imported := _load_product_model(parts_root, "Storage", storage_name, Vector3(0.58, 0.82, -0.26), Vector3.ONE)
+	if imported != null:
+		installed_nodes["Storage"] = imported
+		return
 	var drive := _box(parts_root, Vector3(0.48, 0.12, 0.18), Vector3(0.58, 0.82, -0.26), _mat(Color(0.13, 0.15, 0.19), 0.8, 0.25))
 	installed_nodes["Storage"] = drive
 
 func _make_psu() -> void:
+	var psu_name := str(CATALOG["PSU"][int(selected["PSU"])].name)
+	var imported := _load_product_model(parts_root, "PSU", psu_name, Vector3(0.48, 0.34, -0.08), Vector3.ONE)
+	if imported != null:
+		installed_nodes["PSU"] = imported
+		return
 	var psu := _box(parts_root, Vector3(0.82, 0.42, 0.72), Vector3(0.48, 0.34, -0.08), _mat(Color(0.045, 0.05, 0.07), 0.65, 0.3))
 	installed_nodes["PSU"] = psu
 
