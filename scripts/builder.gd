@@ -57,7 +57,7 @@ var total_label: Label
 var parts_list: VBoxContainer
 var compatibility_label: Label
 var compatibility_checker = Compatibility.new()
-var retailer_client: Node
+var retailer_client
 var live_prices := {}
 var price_fetch_button: Button
 var price_status_label: Label
@@ -140,6 +140,9 @@ func _build_world() -> void:
 	_make_case()
 
 func _make_case() -> void:
+	for light in rgb_lights.duplicate():
+		if is_instance_valid(light) and light.get_parent() == case_root:
+			rgb_lights.erase(light)
 	for child in case_root.get_children():
 		if child != parts_root:
 			child.queue_free()
@@ -585,6 +588,8 @@ func _on_category_changed(index: int) -> void:
 func _on_part_changed(index: int) -> void:
 	selected[category] = index
 	_refresh_ui()
+	if category == "Case":
+		_make_case()
 	_install_all_visuals()
 
 func _on_install() -> void:
@@ -623,6 +628,7 @@ func _reset_build() -> void:
 	for light in rgb_lights:
 		light.light_energy = 0.0
 	_refresh_ui()
+	_make_case()
 	_install_all_visuals()
 	status_label.text = "BUILD RESET"
 
