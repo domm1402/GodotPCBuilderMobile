@@ -51,6 +51,7 @@ var powered_on := false
 var installed_nodes := {}
 var case_root: Node3D
 var parts_root: Node3D
+var case_fan_node: Node3D
 var rgb_lights: Array[OmniLight3D] = []
 var status_label: Label
 var total_label: Label
@@ -148,6 +149,7 @@ func _make_case() -> void:
 			child.queue_free()
 	var selected_case_name := str(CATALOG["Case"][int(selected["Case"])].name)
 	if _load_product_model(case_root, "Case", selected_case_name, Vector3.ZERO, Vector3.ONE) != null:
+		installed_nodes["Case"] = case_root
 		return
 	var frame_mat := _mat(Color(0.055, 0.065, 0.085), 0.72, 0.25)
 	var glass_mat := _mat(Color(0.12, 0.2, 0.3, 0.12), 0.25, 0.08, true)
@@ -158,10 +160,11 @@ func _make_case() -> void:
 	_box(case_root, Vector3(2.25, 2.85, 0.07), Vector3(0, 1.48, -0.59), frame_mat)
 	_box(case_root, Vector3(2.16, 2.68, 0.018), Vector3(0, 1.48, 0.635), glass_mat)
 	_box(case_root, Vector3(2.25, 0.05, 1.25), Vector3(0, 0.02, 0), _mat(Color(0.12, 0.14, 0.19), 0.8, 0.2))
-	_make_fan(case_root, Vector3(-0.72, 1.65, 0.54), 0.42)
+	case_fan_node = _make_fan(case_root, Vector3(-0.72, 1.65, 0.54), 0.42)
 	_make_fan(case_root, Vector3(-0.72, 0.85, 0.54), 0.42)
 	_make_fan(case_root, Vector3(0.72, 1.65, 0.54), 0.42)
 	_make_fan(case_root, Vector3(0.72, 0.85, 0.54), 0.42)
+	installed_nodes["Case"] = case_root
 
 func _load_product_model(parent: Node3D, category_name: String, product_name: String, pos: Vector3, model_scale: Vector3) -> Node3D:
 	var slug := product_name.to_lower().replace(" ", "_").replace("-", "_").replace("/", "_").replace("(", "").replace(")", "").replace(".", "")
@@ -198,7 +201,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> Me
 	parent.add_child(node)
 	return node
 
-func _make_fan(parent: Node3D, pos: Vector3, radius: float) -> void:
+func _make_fan(parent: Node3D, pos: Vector3, radius: float) -> MeshInstance3D:
 	var ring := MeshInstance3D.new()
 	var cylinder := CylinderMesh.new()
 	cylinder.top_radius = radius
@@ -226,6 +229,7 @@ func _make_fan(parent: Node3D, pos: Vector3, radius: float) -> void:
 	glow.omni_range = 1.2
 	parent.add_child(glow)
 	rgb_lights.append(glow)
+	return ring
 
 func _install_all_visuals() -> void:
 	for n in parts_root.get_children():
@@ -248,7 +252,8 @@ func _make_motherboard() -> void:
 	var board := _box(parts_root, Vector3(1.45, 1.85, 0.08), Vector3(-0.15, 1.48, -0.43), _mat(Color(0.025, 0.12, 0.09), 0.35, 0.5))
 	installed_nodes["Motherboard"] = board
 	_box(parts_root, Vector3(0.42, 0.42, 0.11), Vector3(-0.35, 2.12, -0.32), _mat(Color(0.2, 0.22, 0.28), 0.8, 0.25))
-	_box(parts_root, Vector3(0.48, 0.42, 0.1), Vector3(-0.35, 2.12, -0.24), _mat(Color(0.07, 0.09, 0.13), 0.4, 0.3))
+	var cpu := _box(parts_root, Vector3(0.48, 0.42, 0.1), Vector3(-0.35, 2.12, -0.24), _mat(Color(0.07, 0.09, 0.13), 0.4, 0.3))
+	installed_nodes["CPU"] = cpu
 
 func _make_gpu() -> void:
 	var model_name := str(CATALOG["GPU"][int(selected["GPU"])].name)
@@ -328,7 +333,8 @@ func _make_psu() -> void:
 	installed_nodes["PSU"] = psu
 
 func _make_case_fans() -> void:
-	installed_nodes["Fans"] = case_root
+	installed_nodes["Fans"] = case_fan_node
+	installed_nodes["Case"] = case_root
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
