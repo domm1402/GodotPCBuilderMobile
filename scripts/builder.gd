@@ -594,13 +594,6 @@ func _on_part_changed(index: int) -> void:
 
 func _on_install() -> void:
 	var item: Dictionary = CATALOG[category][int(selected[category])]
-	var current_build := {}
-	for key in CATALOG:
-		current_build[key] = CATALOG[key][int(selected[key])]
-	var issues: Array[String] = compatibility_checker.check(current_build)
-	if issues.size() > 0 and not issues[0].begins_with("No conflicts"):
-		status_label.text = "CHECK BUILD: " + issues[0]
-		return
 	status_label.text = "INSTALLING  " + item.name
 	var node: Node3D = installed_nodes.get(category)
 	if is_instance_valid(node):
