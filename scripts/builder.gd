@@ -251,11 +251,21 @@ func _make_motherboard() -> void:
 	_box(parts_root, Vector3(0.48, 0.42, 0.1), Vector3(-0.35, 2.12, -0.24), _mat(Color(0.07, 0.09, 0.13), 0.4, 0.3))
 
 func _make_gpu() -> void:
-	var gpu := _box(parts_root, Vector3(1.48, 0.32, 0.48), Vector3(0.05, 1.35, 0.05), _mat(Color(0.075, 0.085, 0.11), 0.72, 0.24))
+	var model_name := str(CATALOG["GPU"][int(selected["GPU"])].name)
+	var imported := _load_product_model(parts_root, "GPU", model_name, Vector3(0.05, 1.35, 0.05), Vector3.ONE)
+	if imported != null:
+		installed_nodes["GPU"] = imported
+		return
+	var brand := str(CATALOG["GPU"][int(selected["GPU"])].brand)
+	var fan_count := 2 if model_name.contains("4070") else 3
+	var gpu_length := 1.34 if fan_count == 2 else 1.62
+	var gpu := _box(parts_root, Vector3(gpu_length, 0.32, 0.48), Vector3(0.05, 1.35, 0.05), _mat(Color(0.075, 0.085, 0.11), 0.72, 0.24))
 	installed_nodes["GPU"] = gpu
-	for i in range(3):
-		_make_fan(parts_root, Vector3(-0.42 + i * 0.43, 1.36, 0.31), 0.13)
-	_box(parts_root, Vector3(1.35, 0.035, 0.025), Vector3(0.05, 1.55, 0.3), _mat(Color(0.1, 0.55, 1.0), 0.4, 0.2))
+	for i in range(fan_count):
+		var spacing := gpu_length / float(fan_count)
+		_make_fan(parts_root, Vector3(0.05 - gpu_length * 0.5 + spacing * (float(i) + 0.5), 1.36, 0.31), 0.13)
+	_box(parts_root, Vector3(gpu_length * 0.9, 0.035, 0.025), Vector3(0.05, 1.55, 0.3), _mat(Color(0.1, 0.55, 1.0), 0.4, 0.2))
+	_add_3d_label(parts_root, brand.to_upper(), Vector3(0.05, 1.12, 0.31), 0.006, Color(0.78, 0.86, 1.0))
 
 func _make_ram() -> void:
 	var ram_name := str(CATALOG["RAM"][int(selected["RAM"])].name)
@@ -270,9 +280,34 @@ func _make_ram() -> void:
 		_box(parts_root, Vector3(0.12, 0.06, 0.13), ram.position + Vector3(0, 0.38, 0), _mat(Color(0.05, 0.55, 1.0), 0.2, 0.2))
 
 func _make_cooling() -> void:
-	var cooler := _box(parts_root, Vector3(0.52, 0.52, 0.16), Vector3(-0.35, 2.12, -0.08), _mat(Color(0.09, 0.1, 0.13), 0.75, 0.22))
-	installed_nodes["Cooling"] = cooler
-	_make_fan(parts_root, Vector3(-0.35, 2.12, 0.05), 0.2)
+	var model_name := str(CATALOG["Cooling"][int(selected["Cooling"])].name)
+	var imported := _load_product_model(parts_root, "Cooling", model_name, Vector3(-0.35, 2.12, -0.08), Vector3.ONE)
+	if imported != null:
+		installed_nodes["Cooling"] = imported
+		return
+	if model_name.contains("Kraken"):
+		var radiator := _box(parts_root, Vector3(1.48, 0.18, 0.28), Vector3(-0.1, 2.58, -0.4), _mat(Color(0.055, 0.065, 0.08), 0.72, 0.28))
+		installed_nodes["Cooling"] = radiator
+		for i in range(3):
+			_make_fan(parts_root, Vector3(-0.58 + i * 0.48, 2.58, -0.18), 0.18)
+		_box(parts_root, Vector3(0.42, 0.42, 0.2), Vector3(-0.35, 2.12, -0.02), _mat(Color(0.09, 0.1, 0.13), 0.75, 0.22))
+		_add_3d_label(parts_root, "NZXT", Vector3(-0.53, 2.06, 0.095), 0.006, Color(0.85, 0.9, 1.0))
+	else:
+		var tower := _box(parts_root, Vector3(0.48, 0.72, 0.42), Vector3(-0.35, 2.12, -0.1), _mat(Color(0.72, 0.74, 0.76), 0.45, 0.35))
+		installed_nodes["Cooling"] = tower
+		for i in range(7):
+			_box(parts_root, Vector3(0.56, 0.035, 0.46), Vector3(-0.35, 1.84 + i * 0.09, -0.1), _mat(Color(0.62, 0.65, 0.68), 0.7, 0.3))
+		_make_fan(parts_root, Vector3(-0.35, 2.12, 0.17), 0.2)
+		_add_3d_label(parts_root, "NOCTUA", Vector3(-0.55, 2.04, 0.3), 0.005, Color(0.32, 0.2, 0.1))
+
+func _add_3d_label(parent: Node3D, text_value: String, pos: Vector3, pixel_size: float, tint: Color) -> void:
+	var label := Label3D.new()
+	label.text = text_value
+	label.position = pos
+	label.pixel_size = pixel_size
+	label.modulate = tint
+	label.shaded = true
+	parent.add_child(label)
 
 func _make_storage() -> void:
 	var storage_name := str(CATALOG["Storage"][int(selected["Storage"])].name)
