@@ -59,7 +59,11 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		lookup_finished.emit(part_name, "No exact retailer match found.")
 		_next_request()
 		return
-	var offer: Dictionary = best_product.get("cheapest", {})
+	var offer: Dictionary = best_product.get("cheapest", best_product.get("lowestPrice", {}))
+	if offer.is_empty():
+		var offers: Array = best_product.get("offers", [])
+		if not offers.is_empty() and typeof(offers[0]) == TYPE_DICTIONARY:
+			offer = offers[0]
 	if offer.is_empty():
 		lookup_finished.emit(part_name, "No in-stock offer currently listed.")
 		_next_request()
