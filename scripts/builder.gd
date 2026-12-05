@@ -1,6 +1,7 @@
 extends Node3D
 
 const Compatibility = preload("res://scripts/compatibility.gd")
+const RetailerPriceClient = preload("res://scripts/retailer_prices.gd")
 
 const CATALOG := {
 	"CPU": [
@@ -56,6 +57,10 @@ var total_label: Label
 var parts_list: VBoxContainer
 var compatibility_label: Label
 var compatibility_checker = Compatibility.new()
+var retailer_client: Node
+var live_prices := {}
+var price_fetch_button: Button
+var price_status_label: Label
 var option_button: OptionButton
 var category_button: OptionButton
 var install_button: Button
@@ -79,6 +84,7 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_setup_exchange_rates()
+	_setup_retailer_prices()
 	_refresh_ui()
 	_install_all_visuals()
 
