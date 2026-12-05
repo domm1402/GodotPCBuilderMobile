@@ -167,7 +167,7 @@ func _make_case() -> void:
 	installed_nodes["Case"] = case_root
 
 func _load_product_model(parent: Node3D, category_name: String, product_name: String, pos: Vector3, model_scale: Vector3) -> Node3D:
-	var slug := product_name.to_lower().replace(" ", "_").replace("-", "_").replace("/", "_").replace("(", "").replace(")", "").replace(".", "")
+	var slug := product_name.to_lower().replace(" ", "_").replace("-", "_").replace("/", "_").replace("(", "").replace(")", "").replace(".", "").replace("!", "").replace(",", "").replace(":", "")
 	var model_path := "res://assets/models/%s/%s.glb" % [category_name.to_lower(), slug]
 	if not ResourceLoader.exists(model_path):
 		return null
@@ -236,6 +236,7 @@ func _install_all_visuals() -> void:
 		n.queue_free()
 	installed_nodes.clear()
 	_make_motherboard()
+	_make_cpu()
 	_make_gpu()
 	_make_ram()
 	_make_cooling()
@@ -252,6 +253,12 @@ func _make_motherboard() -> void:
 	var board := _box(parts_root, Vector3(1.45, 1.85, 0.08), Vector3(-0.15, 1.48, -0.43), _mat(Color(0.025, 0.12, 0.09), 0.35, 0.5))
 	installed_nodes["Motherboard"] = board
 	_box(parts_root, Vector3(0.42, 0.42, 0.11), Vector3(-0.35, 2.12, -0.32), _mat(Color(0.2, 0.22, 0.28), 0.8, 0.25))
+func _make_cpu() -> void:
+	var cpu_name := str(CATALOG["CPU"][int(selected["CPU"])].name)
+	var imported := _load_product_model(parts_root, "CPU", cpu_name, Vector3(-0.35, 2.12, -0.24), Vector3.ONE)
+	if imported != null:
+		installed_nodes["CPU"] = imported
+		return
 	var cpu := _box(parts_root, Vector3(0.48, 0.42, 0.1), Vector3(-0.35, 2.12, -0.24), _mat(Color(0.07, 0.09, 0.13), 0.4, 0.3))
 	installed_nodes["CPU"] = cpu
 
@@ -333,7 +340,9 @@ func _make_psu() -> void:
 	installed_nodes["PSU"] = psu
 
 func _make_case_fans() -> void:
-	installed_nodes["Fans"] = case_fan_node
+	var fan_name := str(CATALOG["Fans"][int(selected["Fans"])].name)
+	var imported := _load_product_model(parts_root, "Fans", fan_name, Vector3.ZERO, Vector3.ONE)
+	installed_nodes["Fans"] = imported if imported != null else case_fan_node
 	installed_nodes["Case"] = case_root
 
 func _build_ui() -> void:
