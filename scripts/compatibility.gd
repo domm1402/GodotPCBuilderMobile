@@ -11,9 +11,9 @@ const BOARD_SPECS := {
 	"MSI MAG Z790 TOMAHAWK": {"socket":"LGA1700", "ram":"DDR5", "form":"ATX"}
 }
 const GPU_SPECS := {
-	"NVIDIA GeForce RTX 4070 SUPER": {"length":305, "watts":650},
-	"NVIDIA GeForce RTX 4080 SUPER": {"length":310, "watts":750},
-	"AMD Radeon RX 7900 XTX": {"length":290, "watts":850}
+	"NVIDIA GeForce RTX 4070 SUPER": {"length":305, "recommended_psu":650},
+	"NVIDIA GeForce RTX 4080 SUPER": {"length":310, "recommended_psu":750},
+	"AMD Radeon RX 7900 XTX": {"length":290, "recommended_psu":850}
 }
 const CASE_SPECS := {
 	"Lian Li O11 Dynamic EVO": {"gpu_max":426, "form":["ATX","Micro-ATX","Mini-ITX"], "radiator_360":true},
@@ -55,11 +55,10 @@ func check(build: Dictionary) -> Array[String]:
 	if not chassis.is_empty() and not gpu.is_empty():
 		if int(gpu.length) > int(chassis.gpu_max):
 			issues.append("GPU CLEARANCE: %s is %d mm; case clearance is %d mm." % [gpu_name, gpu.length, chassis.gpu_max])
-	if not psu.is_empty() and not gpu.is_empty() and not cpu.is_empty():
-		var estimated_load := int(gpu.watts) + int(cpu.tdp) + 150
-		var recommended := int(ceil(float(estimated_load) * 1.25 / 50.0) * 50)
+	if not psu.is_empty() and not gpu.is_empty():
+		var recommended := int(gpu.recommended_psu)
 		if int(psu.watts) < recommended:
-			issues.append("PSU CAPACITY: estimated recommended supply is %d W; selected PSU is %d W." % [recommended, psu.watts])
+			issues.append("PSU CAPACITY: graphics card maker recommends at least %d W; selected PSU is %d W." % [recommended, psu.watts])
 	if cooler_name.contains("Kraken") and not chassis.is_empty() and not bool(chassis.radiator_360):
 		issues.append("COOLER FIT: selected case has no verified 360 mm radiator support.")
 	if issues.is_empty():
