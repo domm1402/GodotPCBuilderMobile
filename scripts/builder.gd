@@ -59,6 +59,8 @@ var power_button: Button
 var turntable := 0.0
 var dragging := false
 var last_touch := Vector2.ZERO
+var active_touches := {}
+var pinch_distance := 0.0
 var currency_code := "USD"
 var fx_rates := {"USD": 1.0}
 var currency_button: OptionButton
@@ -381,7 +383,7 @@ func _setup_exchange_rates() -> void:
 func _fetch_exchange_rates() -> void:
 	if not is_instance_valid(fx_request):
 		return
-	fx_status.text = "FX: updating ECB reference rates…"
+	fx_status.text = "FX: updating market reference rates…"
 	var error := fx_request.request("https://api.frankfurter.dev/v2/rates?base=USD")
 	if error != OK:
 		fx_status.text = "FX: unavailable — showing USD"
@@ -486,11 +488,28 @@ func _reset_build() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		dragging = event.pressed
-		last_touch = event.position
+		if event.pressed:
+			active_touches[event.index] = event.position
+			if active_touches.size() == 2:
+				var points: Array = active_touches.values()
+				pinch_distance = points[0].distance_to(points[1])
+		else:
+			active_touches.erase(event.index)
+			pinch_distance = 0.0
 	elif event is InputEventScreenDrag:
-		turntable += event.relative.x * 0.006
-		case_root.rotation.y = turntable
+		active_touches[event.index] = event.position
+		if active_touches.size() >= 2:
+			var points: Array = active_touches.values()
+			var new_distance: float = points[0].distance_to(points[1])
+			if pinch_distance > 0.0 and new_distance > 0.0:
+				var camera := get_node("Camera3D") as Camera3D
+				var zoom_factor := pinch_distance / new_distance
+				camera.position *= zoom_factor
+				camera.position = camera.position.normalized() * clampf(camera.position.length(), 3.5, 12.0)
+			pinch_distance = new_distance
+		else:
+			turntable += event.relative.x * 0.006
+			case_root.rotation.y = turntable
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			$Camera3D.position *= 0.92
