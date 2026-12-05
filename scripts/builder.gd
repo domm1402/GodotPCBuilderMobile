@@ -397,6 +397,49 @@ func _label(parent: Control, text_value: String, pos: Vector2, font_size: int) -
 	return l
 
 
+func _setup_retailer_prices() -> void:
+	retailer_client = RetailerPriceClient.new()
+	add_child(retailer_client)
+	retailer_client.price_found.connect(_on_live_price_found)
+	retailer_client.lookup_finished.connect(_on_live_price_finished)
+
+func _on_fetch_live_prices() -> void:
+	var build := {}
+	for key in CATALOG:
+		build[key] = CATALOG[key][int(selected[key])]
+	price_status_label.text = "Searching current UK retailer offers…"
+	price_fetch_button.disabled = true
+	retailer_client.fetch_build(build)
+
+func _on_live_price_found(part_name: String, offer: Dictionary) -> void:
+	live_prices[part_name] = offer
+	_refresh_ui()
+
+func _on_live_price_finished(part_name: String, message: String) -> void:
+	price_status_label.text = part_name + ": " + message
+	if retailer_client.queue.is_empty():
+		price_fetch_button.disabled = false
+		price_status_label.text = "UK price lookup complete. " + message
+
+func _money_from(amount: float, source_currency: String) -> String:
+	if source_currency == currency_code:
+		return str(CURRENCIES.get(currency_code, currency_code + " ")) + String.num(amount, 2)
+	if source_currency == "USD":
+		return _money(amount)
+	if not fx_rates.has(source_currency):
+		return source_currency + " " + String.num(amount, 2)
+	var usd_amount := amount / float(fx_rates[source_currency])
+	return _money(usd_amount)
+
+func _display_item_price(item: Dictionary) -> String:
+	var part_name := str(item.get("name", ""))
+	if live_prices.has(part_name):
+		var offer: Dictionary = live_prices[part_name]
+		var amount := float(offer.get("price", 0.0))
+		var source_currency := str(offer.get("currency", "GBP"))
+		return _money_from(amount, source_currency) + " • " + str(offer.get("retailer", "UK retailer"))
+	return "EST. " + _money(float(item.price))
+
 func _setup_exchange_rates() -> void:
 	fx_request = HTTPRequest.new()
 	fx_request.timeout = 12.0
