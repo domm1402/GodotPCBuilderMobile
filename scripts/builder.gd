@@ -501,13 +501,28 @@ func _refresh_ui() -> void:
 		return
 	option_button.clear()
 	for item in CATALOG[category]:
-		option_button.add_item("%s  —  %s" % [item.name, _money(float(item.price))])
+		option_button.add_item("%s  —  %s" % [item.name, _display_item_price(item)])
 	option_button.select(int(selected[category]))
-	var total := 0.0
+	var total_usd := 0.0
+	var all_live := true
 	for key in CATALOG:
 		var item: Dictionary = CATALOG[key][int(selected[key])]
-		total += float(item.price)
-	total_label.text = "BUILD TOTAL   %s" % _money(total)
+		var part_name := str(item.name)
+		if live_prices.has(part_name):
+			var offer: Dictionary = live_prices[part_name]
+			var source_currency := str(offer.get("currency", "GBP"))
+			var live_amount := float(offer.get("price", 0.0))
+			if source_currency == "USD":
+				total_usd += live_amount
+			elif fx_rates.has(source_currency):
+				total_usd += live_amount / float(fx_rates[source_currency])
+			else:
+				total_usd += float(item.price)
+				all_live = false
+		else:
+			total_usd += float(item.price)
+			all_live = false
+	total_label.text = ("LIVE BUILD TOTAL   " if all_live else "BUILD TOTAL (LIVE + EST.)   ") + _money(total_usd)
 	for child in parts_list.get_children():
 		child.queue_free()
 	var current_build := {}
@@ -515,7 +530,7 @@ func _refresh_ui() -> void:
 		var item: Dictionary = CATALOG[key][int(selected[key])]
 		current_build[key] = item
 		var row := Label.new()
-		row.text = "%s   %s   %s" % [key.to_upper(), item.name, _money(float(item.price))]
+		row.text = "%s   %s   %s" % [key.to_upper(), item.name, _display_item_price(item)]
 		row.add_theme_font_size_override("font_size", 12)
 		row.add_theme_color_override("font_color", Color(0.67, 0.76, 0.88))
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
