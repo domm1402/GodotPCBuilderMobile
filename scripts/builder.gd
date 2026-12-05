@@ -137,7 +137,7 @@ func _make_case() -> void:
 	_make_fan(case_root, Vector3(0.72, 1.65, 0.54), 0.42)
 	_make_fan(case_root, Vector3(0.72, 0.85, 0.54), 0.42)
 
-func _mat(color: Color, metallic := 0.0, roughness := 0.5, transparent := false) -> StandardMaterial3D:
+func _mat(color: Color, metallic: float = 0.0, roughness: float = 0.5, transparent: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.metallic = metallic
@@ -240,7 +240,7 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(root)
 
-	var header := _panel(root, Vector2(24, 24), Vector2(-24, 170))
+	var header := _panel(root, Vector2(24, 24), Vector2(1032, 170))
 	var title := Label.new()
 	title.text = "PC BUILDER  /  STUDIO"
 	title.add_theme_font_size_override("font_size", 28)
