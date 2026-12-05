@@ -66,6 +66,7 @@ var fx_rates := {"USD": 1.0}
 var currency_button: OptionButton
 var fx_status: Label
 var fx_request: HTTPRequest
+var fx_refresh_timer: Timer
 const CURRENCIES := {"USD":"$", "GBP":"£", "EUR":"€", "CAD":"C$", "AUD":"A$", "NZD":"NZ$", "JPY":"¥", "CHF":"CHF ", "INR":"₹", "PLN":"zł "}
 
 func _ready() -> void:
@@ -378,6 +379,12 @@ func _setup_exchange_rates() -> void:
 	fx_request.timeout = 12.0
 	add_child(fx_request)
 	fx_request.request_completed.connect(_on_fx_response)
+	fx_refresh_timer = Timer.new()
+	fx_refresh_timer.wait_time = 1800.0
+	fx_refresh_timer.one_shot = false
+	fx_refresh_timer.timeout.connect(_fetch_exchange_rates)
+	add_child(fx_refresh_timer)
+	fx_refresh_timer.start()
 	_fetch_exchange_rates()
 
 func _fetch_exchange_rates() -> void:
@@ -409,7 +416,7 @@ func _on_fx_response(result: int, response_code: int, _headers: PackedStringArra
 			if CURRENCIES.has(quote):
 				fx_rates[quote] = float(row.rate)
 				rate_date = str(row.get("date", rate_date))
-	fx_status.text = "Market reference • Frankfurter • " + rate_date
+	fx_status.text = "Market FX reference • Frankfurter • " + rate_date
 	_refresh_ui()
 
 func _on_currency_changed(index: int) -> void:
