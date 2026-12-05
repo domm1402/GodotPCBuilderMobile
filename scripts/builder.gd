@@ -1,5 +1,7 @@
 extends Node3D
 
+const Compatibility = preload("res://scripts/compatibility.gd")
+
 const CATALOG := {
 	"CPU": [
 		{"name":"AMD Ryzen 7 7800X3D", "price":349.99, "brand":"AMD"},
@@ -52,6 +54,8 @@ var rgb_lights: Array[OmniLight3D] = []
 var status_label: Label
 var total_label: Label
 var parts_list: VBoxContainer
+var compatibility_label: Label
+var compatibility_checker = Compatibility.new()
 var option_button: OptionButton
 var category_button: OptionButton
 var install_button: Button
@@ -350,6 +354,10 @@ func _build_ui() -> void:
 	parts_list.size = Vector2(282, 235)
 	parts_list.add_theme_constant_override("separation", 7)
 	list_panel.add_child(parts_list)
+	compatibility_label = _label(list_panel, "COMPATIBILITY CHECK\nChecking selected components…", Vector2(14, 292), 12)
+	compatibility_label.size = Vector2(280, 195)
+	compatibility_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	compatibility_label.add_theme_color_override("font_color", Color(0.96, 0.72, 0.38))
 
 func _panel(parent: Control, pos: Vector2, size: Vector2) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -444,14 +452,19 @@ func _refresh_ui() -> void:
 	total_label.text = "BUILD TOTAL   %s" % _money(total)
 	for child in parts_list.get_children():
 		child.queue_free()
+	var current_build := {}
 	for key in CATALOG:
 		var item: Dictionary = CATALOG[key][int(selected[key])]
+		current_build[key] = item
 		var row := Label.new()
 		row.text = "%s   %s   %s" % [key.to_upper(), item.name, _money(float(item.price))]
 		row.add_theme_font_size_override("font_size", 12)
 		row.add_theme_color_override("font_color", Color(0.67, 0.76, 0.88))
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		parts_list.add_child(row)
+	var issues: Array[String] = compatibility_checker.check(current_build)
+	compatibility_label.text = "COMPATIBILITY CHECK\n" + "\n".join(issues)
+	compatibility_label.add_theme_color_override("font_color", Color(0.96, 0.72, 0.38) if issues.size() > 1 or not issues[0].begins_with("No conflicts") else Color(0.35, 0.95, 0.72))
 
 func _on_category_changed(index: int) -> void:
 	category = CATALOG.keys()[index]
@@ -460,9 +473,17 @@ func _on_category_changed(index: int) -> void:
 func _on_part_changed(index: int) -> void:
 	selected[category] = index
 	_refresh_ui()
+	_install_all_visuals()
 
 func _on_install() -> void:
 	var item: Dictionary = CATALOG[category][int(selected[category])]
+	var current_build := {}
+	for key in CATALOG:
+		current_build[key] = CATALOG[key][int(selected[key])]
+	var issues: Array[String] = compatibility_checker.check(current_build)
+	if issues.size() > 0 and not issues[0].begins_with("No conflicts"):
+		status_label.text = "CHECK BUILD: " + issues[0]
+		return
 	status_label.text = "INSTALLING  " + item.name
 	var node: Node3D = installed_nodes.get(category)
 	if is_instance_valid(node):
