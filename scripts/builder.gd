@@ -162,7 +162,7 @@ func _make_case() -> void:
 
 func _load_product_model(parent: Node3D, category_name: String, product_name: String, pos: Vector3, model_scale: Vector3) -> Node3D:
 	var slug := product_name.to_lower().replace(" ", "_").replace("-", "_").replace("/", "_").replace("(", "").replace(")", "").replace(".", "")
-	var model_path := "res://assets/models/" + slug + ".glb"
+	var model_path := "res://assets/models/%s/%s.glb" % [category_name.to_lower(), slug]
 	if not ResourceLoader.exists(model_path):
 		return null
 	var packed := load(model_path) as PackedScene
