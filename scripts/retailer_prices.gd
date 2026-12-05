@@ -44,7 +44,12 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		lookup_finished.emit(part_name, "Retailer feed returned an unreadable response.")
 		_next_request()
 		return
-	var products: Array = parsed.products
+	var products_value = parsed.get("products", [])
+	if typeof(products_value) != TYPE_ARRAY:
+		lookup_finished.emit(part_name, "Retailer feed product list was invalid.")
+		_next_request()
+		return
+	var products: Array = products_value
 	var best_product: Dictionary = {}
 	for product in products:
 		if typeof(product) != TYPE_DICTIONARY:
@@ -59,11 +64,14 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		lookup_finished.emit(part_name, "No exact retailer match found.")
 		_next_request()
 		return
-	var offer: Dictionary = best_product.get("cheapest", best_product.get("lowestPrice", {}))
+	var offer_value = best_product.get("cheapest", best_product.get("lowestPrice", {}))
+	var offer: Dictionary = {}
+	if typeof(offer_value) == TYPE_DICTIONARY:
+		offer = offer_value
 	if offer.is_empty():
-		var offers: Array = best_product.get("offers", [])
-		if not offers.is_empty() and typeof(offers[0]) == TYPE_DICTIONARY:
-			offer = offers[0]
+		var offers_value = best_product.get("offers", [])
+		if typeof(offers_value) == TYPE_ARRAY and not offers_value.is_empty() and typeof(offers_value[0]) == TYPE_DICTIONARY:
+			offer = offers_value[0]
 	if offer.is_empty():
 		lookup_finished.emit(part_name, "No in-stock offer currently listed.")
 		_next_request()
