@@ -1,0 +1,420 @@
+extends Node3D
+
+const CATALOG := {
+	"CPU": [
+		{"name":"AMD Ryzen 7 7800X3D", "price":349.99, "brand":"AMD"},
+		{"name":"AMD Ryzen 9 9950X", "price":599.99, "brand":"AMD"},
+		{"name":"Intel Core i7-14700K", "price":379.99, "brand":"Intel"}
+	],
+	"GPU": [
+		{"name":"NVIDIA GeForce RTX 4070 SUPER", "price":599.99, "brand":"NVIDIA"},
+		{"name":"NVIDIA GeForce RTX 4080 SUPER", "price":999.99, "brand":"NVIDIA"},
+		{"name":"AMD Radeon RX 7900 XTX", "price":899.99, "brand":"AMD"}
+	],
+	"RAM": [
+		{"name":"Corsair Vengeance 32GB DDR5", "price":109.99, "brand":"Corsair"},
+		{"name":"G.Skill Trident Z5 RGB 64GB", "price":189.99, "brand":"G.Skill"}
+	],
+	"Motherboard": [
+		{"name":"ASUS ROG STRIX B650E-F", "price":279.99, "brand":"ASUS"},
+		{"name":"MSI MAG Z790 TOMAHAWK", "price":259.99, "brand":"MSI"}
+	],
+	"Storage": [
+		{"name":"Samsung 990 PRO 2TB NVMe", "price":169.99, "brand":"Samsung"},
+		{"name":"WD_BLACK SN850X 1TB NVMe", "price":99.99, "brand":"Western Digital"}
+	],
+	"Cooling": [
+		{"name":"NZXT Kraken 360 RGB", "price":199.99, "brand":"NZXT"},
+		{"name":"Noctua NH-D15 chromax.black", "price":119.99, "brand":"Noctua"}
+	],
+	"Fans": [
+		{"name":"Lian Li UNI FAN SL-INF 120 (3-pack)", "price":89.99, "brand":"Lian Li"},
+		{"name":"Corsair iCUE AF120 RGB ELITE (3-pack)", "price":79.99, "brand":"Corsair"}
+	],
+	"Case": [
+		{"name":"Lian Li O11 Dynamic EVO", "price":159.99, "brand":"Lian Li"},
+		{"name":"NZXT H9 Flow", "price":159.99, "brand":"NZXT"},
+		{"name":"Corsair 5000D Airflow", "price":149.99, "brand":"Corsair"}
+	],
+	"PSU": [
+		{"name":"Corsair RM850x 850W Gold", "price":139.99, "brand":"Corsair"},
+		{"name":"be quiet! Pure Power 12 M 1000W", "price":159.99, "brand":"be quiet!"}
+	]
+}
+
+var selected := {}
+var category := "GPU"
+var powered_on := false
+var installed_nodes := {}
+var case_root: Node3D
+var parts_root: Node3D
+var rgb_lights: Array[OmniLight3D] = []
+var status_label: Label
+var total_label: Label
+var parts_list: VBoxContainer
+var option_button: OptionButton
+var category_button: OptionButton
+var install_button: Button
+var power_button: Button
+var turntable := 0.0
+var dragging := false
+var last_touch := Vector2.ZERO
+
+func _ready() -> void:
+	for key in CATALOG:
+		selected[key] = 0
+	_build_world()
+	_build_ui()
+	_refresh_ui()
+	_install_all_visuals()
+
+func _build_world() -> void:
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.018, 0.025, 0.045)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.62, 0.8)
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world_env.environment = env
+	add_child(world_env)
+
+	var camera := Camera3D.new()
+	camera.position = Vector3(4.2, 3.0, 6.8)
+	camera.look_at(Vector3(0, 1.35, 0), Vector3.UP)
+	camera.fov = 42
+	add_child(camera)
+	camera.current = true
+
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-38, -28, 0)
+	key_light.light_energy = 1.4
+	key_light.shadow_enabled = true
+	add_child(key_light)
+
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(-3, 3, 2)
+	fill.light_color = Color(0.18, 0.42, 1.0)
+	fill.light_energy = 2.0
+	fill.omni_range = 8
+	add_child(fill)
+
+	var floor := MeshInstance3D.new()
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(30, 30)
+	floor.mesh = floor_mesh
+	floor.position.y = -0.03
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.035, 0.045, 0.07)
+	floor_mat.metallic = 0.35
+	floor_mat.roughness = 0.28
+	floor.material_override = floor_mat
+	add_child(floor)
+
+	case_root = Node3D.new()
+	case_root.position = Vector3(0, 0.05, 0)
+	add_child(case_root)
+	parts_root = Node3D.new()
+	case_root.add_child(parts_root)
+	_make_case()
+
+func _make_case() -> void:
+	for child in case_root.get_children():
+		if child != parts_root:
+			child.queue_free()
+	var frame_mat := _mat(Color(0.055, 0.065, 0.085), 0.72, 0.25)
+	var glass_mat := _mat(Color(0.12, 0.2, 0.3, 0.12), 0.25, 0.08, true)
+	_box(case_root, Vector3(2.25, 0.08, 1.25), Vector3(0, 0.08, 0), frame_mat)
+	_box(case_root, Vector3(2.25, 0.08, 1.25), Vector3(0, 2.85, 0), frame_mat)
+	_box(case_root, Vector3(0.08, 2.85, 1.25), Vector3(-1.08, 1.48, 0), frame_mat)
+	_box(case_root, Vector3(0.08, 2.85, 1.25), Vector3(1.08, 1.48, 0), frame_mat)
+	_box(case_root, Vector3(2.25, 2.85, 0.07), Vector3(0, 1.48, -0.59), frame_mat)
+	_box(case_root, Vector3(2.16, 2.68, 0.018), Vector3(0, 1.48, 0.635), glass_mat)
+	_box(case_root, Vector3(2.25, 0.05, 1.25), Vector3(0, 0.02, 0), _mat(Color(0.12, 0.14, 0.19), 0.8, 0.2))
+	_make_fan(case_root, Vector3(-0.72, 1.65, 0.54), 0.42)
+	_make_fan(case_root, Vector3(-0.72, 0.85, 0.54), 0.42)
+	_make_fan(case_root, Vector3(0.72, 1.65, 0.54), 0.42)
+	_make_fan(case_root, Vector3(0.72, 0.85, 0.54), 0.42)
+
+func _mat(color: Color, metallic := 0.0, roughness := 0.5, transparent := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metallic
+	m.roughness = roughness
+	if transparent:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	node.mesh = mesh
+	node.position = pos
+	node.material_override = material
+	parent.add_child(node)
+	return node
+
+func _make_fan(parent: Node3D, pos: Vector3, radius: float) -> void:
+	var ring := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = 0.07
+	ring.mesh = cylinder
+	ring.position = pos
+	ring.rotation_degrees.x = 90
+	ring.material_override = _mat(Color(0.025, 0.03, 0.045), 0.55, 0.25)
+	parent.add_child(ring)
+	var hub := MeshInstance3D.new()
+	var hub_mesh := CylinderMesh.new()
+	hub_mesh.top_radius = radius * 0.23
+	hub_mesh.bottom_radius = radius * 0.23
+	hub_mesh.height = 0.09
+	hub.mesh = hub_mesh
+	hub.position = pos + Vector3(0, 0, 0.045)
+	hub.rotation_degrees.x = 90
+	hub.material_override = _mat(Color(0.12, 0.14, 0.2), 0.6, 0.2)
+	parent.add_child(hub)
+	var glow := OmniLight3D.new()
+	glow.position = pos + Vector3(0, 0, 0.22)
+	glow.light_color = Color(0.05, 0.45, 1.0)
+	glow.light_energy = 0.0
+	glow.omni_range = 1.2
+	parent.add_child(glow)
+	rgb_lights.append(glow)
+
+func _install_all_visuals() -> void:
+	for n in parts_root.get_children():
+		n.queue_free()
+	installed_nodes.clear()
+	_make_motherboard()
+	_make_gpu()
+	_make_ram()
+	_make_cooling()
+	_make_storage()
+	_make_psu()
+	_make_case_fans()
+
+func _make_motherboard() -> void:
+	var board := _box(parts_root, Vector3(1.45, 1.85, 0.08), Vector3(-0.15, 1.48, -0.43), _mat(Color(0.025, 0.12, 0.09), 0.35, 0.5))
+	installed_nodes["Motherboard"] = board
+	_box(parts_root, Vector3(0.42, 0.42, 0.11), Vector3(-0.35, 2.12, -0.32), _mat(Color(0.2, 0.22, 0.28), 0.8, 0.25))
+	_box(parts_root, Vector3(0.48, 0.42, 0.1), Vector3(-0.35, 2.12, -0.24), _mat(Color(0.07, 0.09, 0.13), 0.4, 0.3))
+
+func _make_gpu() -> void:
+	var gpu := _box(parts_root, Vector3(1.48, 0.32, 0.48), Vector3(0.05, 1.35, 0.05), _mat(Color(0.075, 0.085, 0.11), 0.72, 0.24))
+	installed_nodes["GPU"] = gpu
+	for i in range(3):
+		_make_fan(parts_root, Vector3(-0.42 + i * 0.43, 1.36, 0.31), 0.13)
+	_box(parts_root, Vector3(1.35, 0.035, 0.025), Vector3(0.05, 1.55, 0.3), _mat(Color(0.1, 0.55, 1.0), 0.4, 0.2))
+
+func _make_ram() -> void:
+	for i in range(2):
+		var ram := _box(parts_root, Vector3(0.13, 0.78, 0.12), Vector3(0.32 + i * 0.22, 1.95, -0.25), _mat(Color(0.08, 0.1, 0.16), 0.55, 0.25))
+		if i == 0:
+			installed_nodes["RAM"] = ram
+		_box(parts_root, Vector3(0.12, 0.06, 0.13), ram.position + Vector3(0, 0.38, 0), _mat(Color(0.05, 0.55, 1.0), 0.2, 0.2))
+
+func _make_cooling() -> void:
+	var cooler := _box(parts_root, Vector3(0.52, 0.52, 0.16), Vector3(-0.35, 2.12, -0.08), _mat(Color(0.09, 0.1, 0.13), 0.75, 0.22))
+	installed_nodes["Cooling"] = cooler
+	_make_fan(parts_root, Vector3(-0.35, 2.12, 0.05), 0.2)
+
+func _make_storage() -> void:
+	var drive := _box(parts_root, Vector3(0.48, 0.12, 0.18), Vector3(0.58, 0.82, -0.26), _mat(Color(0.13, 0.15, 0.19), 0.8, 0.25))
+	installed_nodes["Storage"] = drive
+
+func _make_psu() -> void:
+	var psu := _box(parts_root, Vector3(0.82, 0.42, 0.72), Vector3(0.48, 0.34, -0.08), _mat(Color(0.045, 0.05, 0.07), 0.65, 0.3))
+	installed_nodes["PSU"] = psu
+
+func _make_case_fans() -> void:
+	installed_nodes["Fans"] = case_root
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(root)
+
+	var header := _panel(root, Vector2(24, 24), Vector2(-24, 170))
+	var title := Label.new()
+	title.text = "PC BUILDER  /  STUDIO"
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(0.45, 0.78, 1.0))
+	title.position = Vector2(20, 14)
+	title.size = Vector2(700, 42)
+	header.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "DESIGN YOUR DREAM RIG"
+	subtitle.add_theme_font_size_override("font_size", 15)
+	subtitle.add_theme_color_override("font_color", Color(0.6, 0.66, 0.78))
+	subtitle.position = Vector2(22, 55)
+	header.add_child(subtitle)
+	total_label = Label.new()
+	total_label.position = Vector2(22, 88)
+	total_label.size = Vector2(500, 48)
+	total_label.add_theme_font_size_override("font_size", 25)
+	total_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.72))
+	header.add_child(total_label)
+
+	var bottom := _panel(root, Vector2(24, -510), Vector2(-24, -24))
+	bottom.anchor_top = 1.0
+	bottom.anchor_bottom = 1.0
+	bottom.offset_top = -510
+	bottom.offset_bottom = -24
+	bottom.size_flags_vertical = Control.SIZE_SHRINK_END
+
+	var cat_label := _label(bottom, "COMPONENT CATEGORY", Vector2(18, 14), 14)
+	category_button = OptionButton.new()
+	category_button.position = Vector2(18, 40)
+	category_button.size = Vector2(470, 54)
+	for key in CATALOG:
+		category_button.add_item(key)
+	category_button.item_selected.connect(_on_category_changed)
+	bottom.add_child(category_button)
+
+	var part_label := _label(bottom, "SELECT YOUR PART", Vector2(18, 105), 14)
+	option_button = OptionButton.new()
+	option_button.position = Vector2(18, 131)
+	option_button.size = Vector2(470, 54)
+	option_button.item_selected.connect(_on_part_changed)
+	bottom.add_child(option_button)
+
+	install_button = Button.new()
+	install_button.text = "＋  INSTALL COMPONENT"
+	install_button.position = Vector2(18, 198)
+	install_button.size = Vector2(470, 58)
+	install_button.add_theme_font_size_override("font_size", 18)
+	install_button.pressed.connect(_on_install)
+	bottom.add_child(install_button)
+
+	power_button = Button.new()
+	power_button.text = "⏻  POWER ON"
+	power_button.position = Vector2(18, 266)
+	power_button.size = Vector2(225, 58)
+	power_button.add_theme_font_size_override("font_size", 17)
+	power_button.pressed.connect(_toggle_power)
+	bottom.add_child(power_button)
+
+	var reset_button := Button.new()
+	reset_button.text = "↻  RESET BUILD"
+	reset_button.position = Vector2(260, 266)
+	reset_button.size = Vector2(228, 58)
+	reset_button.pressed.connect(_reset_build)
+	bottom.add_child(reset_button)
+
+	status_label = _label(bottom, "DRAG TO ROTATE  •  PINCH/SCROLL TO ZOOM", Vector2(18, 338), 13)
+	status_label.add_theme_color_override("font_color", Color(0.55, 0.68, 0.82))
+
+	var list_panel := _panel(root, Vector2(24, 210), Vector2(310, 510))
+	var list_title := _label(list_panel, "YOUR COMPONENTS", Vector2(14, 12), 15)
+	parts_list = VBoxContainer.new()
+	parts_list.position = Vector2(14, 44)
+	parts_list.size = Vector2(282, 235)
+	parts_list.add_theme_constant_override("separation", 7)
+	list_panel.add_child(parts_list)
+
+func _panel(parent: Control, pos: Vector2, size: Vector2) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.position = pos
+	p.size = size
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.035, 0.05, 0.08, 0.94)
+	style.border_color = Color(0.13, 0.22, 0.34, 0.9)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(16)
+	p.add_theme_stylebox_override("panel", style)
+	parent.add_child(p)
+	return p
+
+func _label(parent: Control, text_value: String, pos: Vector2, font_size: int) -> Label:
+	var l := Label.new()
+	l.text = text_value
+	l.position = pos
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", Color(0.78, 0.84, 0.94))
+	parent.add_child(l)
+	return l
+
+func _refresh_ui() -> void:
+	if not is_instance_valid(option_button):
+		return
+	option_button.clear()
+	for item in CATALOG[category]:
+		option_button.add_item("%s  —  $%.2f" % [item.name, item.price])
+	option_button.select(int(selected[category]))
+	var total := 0.0
+	for key in CATALOG:
+		var item: Dictionary = CATALOG[key][int(selected[key])]
+		total += float(item.price)
+	total_label.text = "BUILD TOTAL   $%.2f" % total
+	for child in parts_list.get_children():
+		child.queue_free()
+	for key in CATALOG:
+		var item: Dictionary = CATALOG[key][int(selected[key])]
+		var row := Label.new()
+		row.text = "%s   %s   $%.2f" % [key.to_upper(), item.name, item.price]
+		row.add_theme_font_size_override("font_size", 12)
+		row.add_theme_color_override("font_color", Color(0.67, 0.76, 0.88))
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		parts_list.add_child(row)
+
+func _on_category_changed(index: int) -> void:
+	category = CATALOG.keys()[index]
+	_refresh_ui()
+
+func _on_part_changed(index: int) -> void:
+	selected[category] = index
+	_refresh_ui()
+
+func _on_install() -> void:
+	var item: Dictionary = CATALOG[category][int(selected[category])]
+	status_label.text = "INSTALLING  " + item.name
+	var node: Node3D = installed_nodes.get(category)
+	if is_instance_valid(node):
+		var target := node.position
+		node.position += Vector3(0, 0.8, 0)
+		var tween := create_tween()
+		tween.tween_property(node, "position", target, 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.finished.connect(func(): status_label.text = "INSTALLED  •  " + item.name)
+	else:
+		status_label.text = "CONFIGURED  •  " + item.name
+
+func _toggle_power() -> void:
+	powered_on = not powered_on
+	power_button.text = "⏻  POWER OFF" if powered_on else "⏻  POWER ON"
+	status_label.text = "SYSTEM ONLINE  •  RGB ACTIVE" if powered_on else "SYSTEM OFF"
+	for light in rgb_lights:
+		light.light_energy = 2.2 if powered_on else 0.0
+		light.light_color = Color(0.08, 0.45, 1.0) if powered_on else Color(0.08, 0.45, 1.0)
+
+func _reset_build() -> void:
+	powered_on = false
+	power_button.text = "⏻  POWER ON"
+	for key in CATALOG:
+		selected[key] = 0
+	for light in rgb_lights:
+		light.light_energy = 0.0
+	_refresh_ui()
+	_install_all_visuals()
+	status_label.text = "BUILD RESET"
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		dragging = event.pressed
+		last_touch = event.position
+	elif event is InputEventScreenDrag:
+		turntable += event.relative.x * 0.006
+		case_root.rotation.y = turntable
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			$Camera3D.position *= 0.92
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			$Camera3D.position *= 1.08
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		turntable += event.relative.x * 0.006
+		case_root.rotation.y = turntable
