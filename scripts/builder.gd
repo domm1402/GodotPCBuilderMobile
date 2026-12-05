@@ -70,8 +70,8 @@ func _ready() -> void:
 	for key in CATALOG:
 		selected[key] = 0
 	_build_world()
-	_setup_exchange_rates()
 	_build_ui()
+	_setup_exchange_rates()
 	_refresh_ui()
 	_install_all_visuals()
 
@@ -382,7 +382,7 @@ func _fetch_exchange_rates() -> void:
 	if not is_instance_valid(fx_request):
 		return
 	fx_status.text = "FX: updating ECB reference rates…"
-	var error := fx_request.request("https://api.frankfurter.app/latest?from=USD")
+	var error := fx_request.request("https://api.frankfurter.dev/v1/latest?base=USD")
 	if error != OK:
 		fx_status.text = "FX: unavailable — showing USD"
 		fx_rates = {"USD": 1.0}
