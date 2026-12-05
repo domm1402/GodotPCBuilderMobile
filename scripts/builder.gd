@@ -382,7 +382,7 @@ func _fetch_exchange_rates() -> void:
 	if not is_instance_valid(fx_request):
 		return
 	fx_status.text = "FX: updating ECB reference rates…"
-	var error := fx_request.request("https://api.frankfurter.dev/v1/latest?base=USD")
+	var error := fx_request.request("https://api.frankfurter.dev/v2/rates?base=USD")
 	if error != OK:
 		fx_status.text = "FX: unavailable — showing USD"
 		fx_rates = {"USD": 1.0}
@@ -394,18 +394,20 @@ func _on_fx_response(result: int, response_code: int, _headers: PackedStringArra
 		_refresh_ui()
 		return
 	var parsed = JSON.parse_string(body.get_string_from_utf8())
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("rates"):
+	if typeof(parsed) != TYPE_ARRAY:
 		fx_status.text = "FX: invalid rate response — showing USD"
 		fx_rates = {"USD": 1.0}
 		_refresh_ui()
 		return
 	fx_rates = {"USD": 1.0}
-	for code in CURRENCIES:
-		if code == "USD":
-			continue
-		if parsed.rates.has(code):
-			fx_rates[code] = float(parsed.rates[code])
-	fx_status.text = "ECB reference rates • " + str(parsed.get("date", "latest"))
+	var rate_date := "latest"
+	for row in parsed:
+		if typeof(row) == TYPE_DICTIONARY and row.has("quote") and row.has("rate"):
+			var quote := str(row.quote).to_upper()
+			if CURRENCIES.has(quote):
+				fx_rates[quote] = float(row.rate)
+				rate_date = str(row.get("date", rate_date))
+	fx_status.text = "Market reference • Frankfurter • " + rate_date
 	_refresh_ui()
 
 func _on_currency_changed(index: int) -> void:
