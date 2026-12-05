@@ -70,7 +70,7 @@ var dragging := false
 var last_touch := Vector2.ZERO
 var active_touches := {}
 var pinch_distance := 0.0
-var currency_code := "USD"
+var currency_code := "GBP"
 var fx_rates := {"USD": 1.0}
 var currency_button: OptionButton
 var fx_status: Label
@@ -357,7 +357,7 @@ func _build_ui() -> void:
 	currency_button.size = Vector2(300, 44)
 	for code in CURRENCIES.keys():
 		currency_button.add_item(code)
-	currency_button.select(0)
+	currency_button.select(1)
 	currency_button.item_selected.connect(_on_currency_changed)
 	header.add_child(currency_button)
 	fx_status = Label.new()
@@ -435,7 +435,7 @@ func _build_ui() -> void:
 	price_fetch_button.size = Vector2(470, 54)
 	price_fetch_button.pressed.connect(_on_fetch_live_prices)
 	bottom.add_child(price_fetch_button)
-	price_status_label = _label(bottom, "UK retailer prices not fetched yet.", Vector2(18, 442), 12)
+	price_status_label = _label(bottom, "UK retailer prices by VantaSpec • not fetched yet.", Vector2(18, 442), 12)
 	price_status_label.size = Vector2(470, 42)
 	price_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -484,7 +484,7 @@ func _on_fetch_live_prices() -> void:
 	var build := {}
 	for key in CATALOG:
 		build[key] = CATALOG[key][int(selected[key])]
-	price_status_label.text = "Searching current UK retailer offers…"
+	price_status_label.text = "Searching current UK retailer offers via VantaSpec…"
 	price_fetch_button.disabled = true
 	retailer_client.fetch_build(build)
 
@@ -496,7 +496,7 @@ func _on_live_price_finished(part_name: String, message: String) -> void:
 	price_status_label.text = part_name + ": " + message
 	if retailer_client.queue.is_empty():
 		price_fetch_button.disabled = false
-		price_status_label.text = "UK price lookup complete. " + message
+		price_status_label.text = "UK retailer lookup complete (VantaSpec). " + message
 
 func _money_from(amount: float, source_currency: String) -> String:
 	if source_currency == currency_code:
