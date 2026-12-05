@@ -304,10 +304,10 @@ func _build_ui() -> void:
 	total_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.72))
 	header.add_child(total_label)
 
-	var bottom := _panel(root, Vector2(24, -510), Vector2(-24, -24))
+	var bottom := _panel(root, Vector2(24, -580), Vector2(-24, -24))
 	bottom.anchor_top = 1.0
 	bottom.anchor_bottom = 1.0
-	bottom.offset_top = -510
+	bottom.offset_top = -580
 	bottom.offset_bottom = -24
 	bottom.size_flags_vertical = Control.SIZE_SHRINK_END
 
@@ -352,6 +352,15 @@ func _build_ui() -> void:
 
 	status_label = _label(bottom, "DRAG TO ROTATE  •  PINCH/SCROLL TO ZOOM", Vector2(18, 338), 13)
 	status_label.add_theme_color_override("font_color", Color(0.55, 0.68, 0.82))
+	price_fetch_button = Button.new()
+	price_fetch_button.text = "FETCH LIVE UK RETAILER PRICES"
+	price_fetch_button.position = Vector2(18, 378)
+	price_fetch_button.size = Vector2(470, 54)
+	price_fetch_button.pressed.connect(_on_fetch_live_prices)
+	bottom.add_child(price_fetch_button)
+	price_status_label = _label(bottom, "UK retailer prices not fetched yet.", Vector2(18, 442), 12)
+	price_status_label.size = Vector2(470, 42)
+	price_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	var list_panel := _panel(root, Vector2(24, 210), Vector2(310, 510))
 	var list_title := _label(list_panel, "YOUR COMPONENTS", Vector2(14, 12), 15)
