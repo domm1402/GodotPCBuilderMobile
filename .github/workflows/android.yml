@@ -1,0 +1,31 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  export:
+    name: Export debug APK
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Export Android APK
+        shell: bash
+        run: |
+          mkdir -p build
+          godot --headless --verbose --editor --path . --quit
+          godot --headless --path . --export-debug "Android" build/PCBuilder.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PC-Builder-Android
+          path: build/PCBuilder.apk
+          if-no-files-found: error
+          retention-days: 30
